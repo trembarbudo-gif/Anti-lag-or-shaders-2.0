@@ -1,0 +1,576 @@
+--==================================================
+-- VISUAL SETTINGS 2.0
+-- LocalScript
+--==================================================
+
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local fullBrightEnabled = false
+local antiLagEnabled = false
+local currentShader = "None"
+
+local hiddenObjects = {}
+
+--==================================================
+-- SALVAR ILUMINAÇÃO ORIGINAL
+--==================================================
+
+local original = {
+	Brightness = Lighting.Brightness,
+	Exposure = Lighting.ExposureCompensation,
+	GlobalShadows = Lighting.GlobalShadows,
+	Ambient = Lighting.Ambient,
+	OutdoorAmbient = Lighting.OutdoorAmbient,
+	ClockTime = Lighting.ClockTime
+}
+
+--==================================================
+-- GUI
+--==================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "VisualSettings"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+local openButton = Instance.new("TextButton")
+openButton.Size = UDim2.fromOffset(55,55)
+openButton.Position = UDim2.new(0,20,0.5,-27)
+openButton.BackgroundColor3 = Color3.fromRGB(15,15,15)
+openButton.TextColor3 = Color3.new(1,1,1)
+openButton.Text = "☰"
+openButton.TextSize = 25
+openButton.Font = Enum.Font.GothamBold
+openButton.Parent = gui
+
+local openCorner = Instance.new("UICorner")
+openCorner.CornerRadius = UDim.new(0,12)
+openCorner.Parent = openButton
+
+local menu = Instance.new("Frame")
+menu.Size = UDim2.fromOffset(300,390)
+menu.Position = UDim2.new(0,85,0.5,-195)
+menu.BackgroundColor3 = Color3.fromRGB(8,8,8)
+menu.Visible = false
+menu.Parent = gui
+
+local menuCorner = Instance.new("UICorner")
+menuCorner.CornerRadius = UDim.new(0,15)
+menuCorner.Parent = menu
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-55,0,55)
+title.Position = UDim2.fromOffset(15,5)
+title.BackgroundTransparency = 1
+title.Text = "VISUAL SETTINGS"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextSize = 20
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = menu
+
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.fromOffset(40,40)
+closeButton.Position = UDim2.new(1,-48,0,10)
+closeButton.BackgroundTransparency = 1
+closeButton.Text = "×"
+closeButton.TextColor3 = Color3.new(1,1,1)
+closeButton.TextSize = 28
+closeButton.Font = Enum.Font.GothamBold
+closeButton.Parent = menu
+
+--==================================================
+-- BOTÕES
+--==================================================
+
+local function createButton(text,y)
+
+	local button = Instance.new("TextButton")
+
+	button.Size = UDim2.new(1,-30,0,48)
+	button.Position = UDim2.fromOffset(15,y)
+
+	button.BackgroundColor3 = Color3.fromRGB(25,25,25)
+	button.TextColor3 = Color3.new(1,1,1)
+
+	button.Text = text
+	button.TextSize = 15
+	button.Font = Enum.Font.GothamMedium
+
+	button.Parent = menu
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0,9)
+	corner.Parent = button
+
+	return button
+end
+
+local fullBrightButton = createButton("☀️ Full Bright: OFF",65)
+local antiLagButton = createButton("⚡ Anti-Lag: OFF",120)
+local sunsetButton = createButton("🌅 Sunset Shader",175)
+local moonButton = createButton("🌙 Moon Shader",230)
+local redButton = createButton("🔴 Red Terror Shader",285)
+
+--==================================================
+-- MENU ARRASTÁVEL
+--==================================================
+
+local dragging = false
+local dragStart
+local startPosition
+
+title.InputBegan:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = true
+		dragStart = input.Position
+		startPosition = menu.Position
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+
+	if not dragging then
+		return
+	end
+
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		local delta = input.Position - dragStart
+
+		menu.Position = UDim2.new(
+			startPosition.X.Scale,
+			startPosition.X.Offset + delta.X,
+			startPosition.Y.Scale,
+			startPosition.Y.Offset + delta.Y
+		)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = false
+	end
+end)
+
+--==================================================
+-- FULL BRIGHT
+--==================================================
+
+local function enableFullBright()
+
+	-- Luz forte, mas sem estourar a tela
+	Lighting.Brightness = 2
+	Lighting.ExposureCompensation = 0
+
+	-- Remove sombras globais
+	Lighting.GlobalShadows = false
+
+	-- Iluminação ambiente controlada
+	Lighting.Ambient = Color3.fromRGB(150,150,150)
+	Lighting.OutdoorAmbient = Color3.fromRGB(170,170,170)
+
+	-- Céu azul durante o dia
+	Lighting.ClockTime = 14
+
+	-- Remove escurecimento por atmosfera/fog
+	Lighting.FogStart = 100000
+	Lighting.FogEnd = 1000000
+
+	-- Desativa sombras das luzes locais
+	for _,obj in ipairs(Lighting:GetDescendants()) do
+
+		if obj:IsA("PointLight")
+			or obj:IsA("SpotLight")
+			or obj:IsA("SurfaceLight") then
+
+			obj.Shadows = false
+		end
+	end
+
+	-- Remove efeitos que podem escurecer a imagem
+	for _,obj in ipairs(Lighting:GetChildren()) do
+
+		if obj:IsA("ColorCorrectionEffect")
+			or obj:IsA("BlurEffect")
+			or obj:IsA("DepthOfFieldEffect")
+			or obj:IsA("SunRaysEffect") then
+
+			obj.Enabled = false
+		end
+	end
+end
+
+local function disableFullBright()
+
+	Lighting.Brightness = original.Brightness
+	Lighting.ExposureCompensation = original.Exposure
+	Lighting.GlobalShadows = original.GlobalShadows
+	Lighting.Ambient = original.Ambient
+	Lighting.OutdoorAmbient = original.OutdoorAmbient
+	Lighting.ClockTime = original.ClockTime
+end
+
+fullBrightButton.MouseButton1Click:Connect(function()
+
+	fullBrightEnabled = not fullBrightEnabled
+
+	if fullBrightEnabled then
+
+		enableFullBright()
+		fullBrightButton.Text = "☀️ Full Bright: ON"
+
+	else
+
+		disableFullBright()
+		fullBrightButton.Text = "☀️ Full Bright: OFF"
+
+	end
+end)
+
+--==================================================
+-- ANTI-LAG
+--==================================================
+
+local function hideVisual(obj)
+
+	if obj:IsA("Decal") or obj:IsA("Texture") then
+
+		if obj.Transparency < 1 then
+
+			hiddenObjects[obj] = {
+				Type = "Transparency",
+				Value = obj.Transparency
+			}
+
+			obj.Transparency = 1
+		end
+
+	elseif obj:IsA("ParticleEmitter")
+		or obj:IsA("Trail")
+		or obj:IsA("Beam") then
+
+		if obj.Enabled then
+
+			hiddenObjects[obj] = {
+				Type = "Enabled"
+			}
+
+			obj.Enabled = false
+		end
+	end
+end
+
+local function enableAntiLag()
+
+	for _,obj in ipairs(Workspace:GetDescendants()) do
+		hideVisual(obj)
+	end
+end
+
+local function disableAntiLag()
+
+	for obj,data in pairs(hiddenObjects) do
+
+		if obj and obj.Parent then
+
+			if data.Type == "Transparency" then
+				obj.Transparency = data.Value
+
+			elseif data.Type == "Enabled" then
+				obj.Enabled = true
+			end
+		end
+	end
+
+	table.clear(hiddenObjects)
+end
+
+antiLagButton.MouseButton1Click:Connect(function()
+
+	antiLagEnabled = not antiLagEnabled
+
+	if antiLagEnabled then
+
+		enableAntiLag()
+		antiLagButton.Text = "⚡ Anti-Lag: ON"
+
+	else
+
+		disableAntiLag()
+		antiLagButton.Text = "⚡ Anti-Lag: OFF"
+
+	end
+end)
+
+Workspace.DescendantAdded:Connect(function(obj)
+
+	if antiLagEnabled then
+
+		task.wait()
+
+		hideVisual(obj)
+
+	end
+end)
+
+--==================================================
+-- SHADERS
+--==================================================
+
+local shaderEffects = {}
+
+local function clearShader()
+
+	for _,effect in ipairs(shaderEffects) do
+
+		if effect and effect.Parent then
+			effect:Destroy()
+		end
+	end
+
+	table.clear(shaderEffects)
+
+	currentShader = "None"
+
+	sunsetButton.Text = "🌅 Sunset Shader"
+	moonButton.Text = "🌙 Moon Shader"
+	redButton.Text = "🔴 Red Terror Shader"
+end
+
+local function createEffect(className,name)
+
+	local effect = Instance.new(className)
+	effect.Name = name
+	effect.Parent = Lighting
+
+	table.insert(shaderEffects,effect)
+
+	return effect
+end
+
+--==================================================
+-- SUNSET
+--==================================================
+
+local function sunsetShader()
+
+	clearShader()
+
+	currentShader = "Sunset"
+
+	Lighting.ClockTime = 17.8
+	Lighting.Brightness = 2
+
+	local color = createEffect(
+		"ColorCorrectionEffect",
+		"SunsetColor"
+	)
+
+	color.Brightness = 0.03
+	color.Contrast = 0.1
+	color.Saturation = 0.12
+	color.TintColor = Color3.fromRGB(255,190,155)
+
+	local bloom = createEffect(
+		"BloomEffect",
+		"SunsetBloom"
+	)
+
+	bloom.Intensity = 0.25
+	bloom.Size = 20
+	bloom.Threshold = 1
+
+	local rays = createEffect(
+		"SunRaysEffect",
+		"SunsetRays"
+	)
+
+	rays.Intensity = 0.08
+	rays.Spread = 0.8
+
+	local atmosphere = createEffect(
+		"Atmosphere",
+		"SunsetAtmosphere"
+	)
+
+	atmosphere.Density = 0.2
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(255,180,140)
+	atmosphere.Decay = Color3.fromRGB(150,80,70)
+	atmosphere.Glare = 0.25
+	atmosphere.Haze = 1
+
+	sunsetButton.Text = "🌅 Sunset Shader: ON"
+end
+
+--==================================================
+-- MOON
+--==================================================
+
+local function moonShader()
+
+	clearShader()
+
+	currentShader = "Moon"
+
+	Lighting.ClockTime = 0
+	Lighting.Brightness = 1.2
+
+	local color = createEffect(
+		"ColorCorrectionEffect",
+		"MoonColor"
+	)
+
+	color.Brightness = 0.02
+	color.Contrast = 0.12
+	color.Saturation = -0.05
+	color.TintColor = Color3.fromRGB(190,165,235)
+
+	local bloom = createEffect(
+		"BloomEffect",
+		"MoonBloom"
+	)
+
+	bloom.Intensity = 0.3
+	bloom.Size = 25
+	bloom.Threshold = 0.8
+
+	local atmosphere = createEffect(
+		"Atmosphere",
+		"MoonAtmosphere"
+	)
+
+	atmosphere.Density = 0.28
+	atmosphere.Offset = 0.1
+
+	-- Mais roxo do que azul
+	atmosphere.Color = Color3.fromRGB(150,100,190)
+	atmosphere.Decay = Color3.fromRGB(50,25,75)
+
+	atmosphere.Glare = 0.15
+	atmosphere.Haze = 1.1
+
+	moonButton.Text = "🌙 Moon Shader: ON"
+end
+
+--==================================================
+-- RED TERROR
+--==================================================
+
+local function redShader()
+
+	clearShader()
+
+	currentShader = "Red"
+
+	Lighting.ClockTime = 0
+	Lighting.Brightness = 1.1
+
+	local color = createEffect(
+		"ColorCorrectionEffect",
+		"RedTerrorColor"
+	)
+
+	color.Brightness = -0.01
+	color.Contrast = 0.2
+	color.Saturation = 0.1
+	color.TintColor = Color3.fromRGB(255,80,70)
+
+	local bloom = createEffect(
+		"BloomEffect",
+		"RedTerrorBloom"
+	)
+
+	bloom.Intensity = 0.28
+	bloom.Size = 24
+	bloom.Threshold = 0.9
+
+	local atmosphere = createEffect(
+		"Atmosphere",
+		"RedTerrorAtmosphere"
+	)
+
+	atmosphere.Density = 0.3
+	atmosphere.Offset = 0.1
+
+	atmosphere.Color = Color3.fromRGB(180,45,45)
+	atmosphere.Decay = Color3.fromRGB(65,10,10)
+
+	atmosphere.Glare = 0.1
+	atmosphere.Haze = 1.3
+
+	redButton.Text = "🔴 Red Terror Shader: ON"
+end
+
+--==================================================
+-- BOTÕES DOS SHADERS
+--==================================================
+
+sunsetButton.MouseButton1Click:Connect(function()
+
+	if currentShader == "Sunset" then
+
+		clearShader()
+
+	else
+
+		sunsetShader()
+
+	end
+end)
+
+moonButton.MouseButton1Click:Connect(function()
+
+	if currentShader == "Moon" then
+
+		clearShader()
+
+	else
+
+		moonShader()
+
+	end
+end)
+
+redButton.MouseButton1Click:Connect(function()
+
+	if currentShader == "Red" then
+
+		clearShader()
+
+	else
+
+		redShader()
+
+	end
+end)
+
+--==================================================
+-- ABRIR / FECHAR
+--==================================================
+
+openButton.MouseButton1Click:Connect(function()
+
+	menu.Visible = not menu.Visible
+
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+
+	menu.Visible = false
+
+end)
